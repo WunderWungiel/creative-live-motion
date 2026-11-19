@@ -1,0 +1,13 @@
+#!/bin/sh
+
+if [ "$#" -ne 2 ] || [ -z "$1" ] || [ -z "$2" ] || [ "$1" = "$2" ]; then
+    echo "Usage: creative-live-motion SOURCE_DEVICE LOOPBACK_DEVICE" >&2
+    exit 2
+fi
+
+# sq930x leaves the frame interval unset. Use caps close to the measured 12.7 fps.
+exec gst-launch-1.0 \
+    v4l2src "device=$1" io-mode=mmap \
+    ! 'video/x-bayer,format=rggb,width=640,height=480,framerate=13/1' \
+    ! bayer2rgb ! videoconvert ! 'video/x-raw,format=YUY2' \
+    ! v4l2sink "device=$2" sync=false

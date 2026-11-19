@@ -1,0 +1,48 @@
+#!/bin/sh
+
+loopback_inode() {
+    stat -c '%i' "/sys/devices/virtual/video4linux/${1##*/}" 2>/dev/null
+}
+
+delete_loopback() {
+    # A different device may now use the same number.
+    current_inode=$(loopback_inode "$1") || return 0
+    [ "$current_inode" = "$2" ] || return 0
+    v4l2loopback-ctl delete "$1"
+}
+
+case "$1" in
+    start)
+        # Record ownership even if systemd stops us during allocation.
+        stopping=
+        trap 'stopping=1' TERM
+        loopback=$(v4l2loopback-ctl add --name 'Creative Live! Motion' --exclusive-caps 1) || exit "$?"
+        inode=$(loopback_inode "$loopback") || exit 1
+        printf '%s %s\n' "$loopback" "$inode" > "$RUNTIME_DIRECTORY/loopback" || {
+            delete_loopback "$loopback" "$inode"
+            exit 1
+        }
+        trap - TERM
+        [ -z "$stopping" ] || exit 0
+        exec "${0%/*}/creative-live-motion" "$2" "$loopback"
+        ;;
+    stop)
+        state=$RUNTIME_DIRECTORY/loopback
+        [ -s "$state" ] || exit 0
+        read -r loopback inode < "$state" || exit 1
+        delete_loopback "$loopback" "$inode"
+        status=$?
+        # v4l2loopback-ctl returns EBUSY (16) while a reader holds the node.
+        [ "$status" -eq 16 ] || exit "$status"
+        exec systemd-run --collect --unit="creative-live-motion-cleanup-$INVOCATION_ID" \
+            --property=RestartForceExitStatus=16 --property=RestartSec=2s \
+            --property=StartLimitIntervalSec=0 "$0" delete "$loopback" "$inode"
+        ;;
+    delete)
+        delete_loopback "$2" "$3"
+        ;;
+    *)
+        echo "Usage: creative-live-motion-device start SOURCE | stop | delete LOOPBACK INODE" >&2
+        exit 2
+        ;;
+esac
