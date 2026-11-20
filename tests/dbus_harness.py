@@ -27,9 +27,12 @@ class FakeWorker:
 
     def goto(self, pan, tilt):
         self.calls.append(('goto', pan, tilt))
+        self.snap.update(target_pan=pan, target_tilt=tilt)
 
     def move(self, dpan, dtilt):
         self.calls.append(('move', dpan, dtilt))
+        self.snap['target_pan'] += dpan
+        self.snap['target_tilt'] += dtilt
 
     def calibrate(self):
         self.calls.append(('calibrate',))

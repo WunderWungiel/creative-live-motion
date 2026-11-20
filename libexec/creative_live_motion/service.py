@@ -57,6 +57,9 @@ MOTOR_PROPERTIES = {
 }
 
 
+MOTOR_METHODS = {'GoTo', 'Move', 'Center', 'Calibrate', 'SetLed'}
+
+
 class ServiceError(Exception):
     pass
 
@@ -166,6 +169,9 @@ class CameraService:
         except OSError as e:
             invocation.return_dbus_error(INTERFACE + '.Error', f'{method}: {e}')
             return
+        if method in MOTOR_METHODS:
+            # Targets change at once; make the next Get see them.
+            self._motor_changed(self.worker.snapshot())
         invocation.return_value(result)
 
     def _m_GoTo(self, pan, tilt):
