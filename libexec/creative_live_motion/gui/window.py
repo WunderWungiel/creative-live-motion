@@ -68,7 +68,10 @@ class MainWindow(QMainWindow):
         client.controls_changed.connect(self._on_controls_changed)
         if hasattr(client, 'failed'):
             client.failed.connect(lambda msg: self.status.setText(f'Error: {msg}'))
+        # The client may have connected before these signals were wired.
         self._on_available(getattr(client, 'is_available', False))
+        if getattr(client, 'motor', None):
+            self._on_changed(dict(client.motor))
         self.resize(720, 640)
 
     # Layout

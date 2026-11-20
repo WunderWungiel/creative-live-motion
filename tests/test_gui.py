@@ -187,6 +187,20 @@ class PreviewTest(unittest.TestCase):
 
 
 class WindowPreviewTest(unittest.TestCase):
+    def test_initial_state_from_running_daemon(self):
+        c = FakeClient()
+        c.is_available = True
+        c.motor = dict(MOTOR, Pan=-20, Tilt=10, TargetPan=-20, TargetTilt=10, Led=False)
+        settings = QSettings('creative-live-motion-test', 'gui')
+        win = window.MainWindow(c, settings, preview_find=lambda: None)
+        try:
+            self.assertIn('-20', win.position_label.text())
+            self.assertEqual(win.pad.position, (-20, 10))
+            self.assertFalse(win.led.isChecked())
+        finally:
+            win.close()
+            settings.clear()
+
     def test_preview_toggle(self):
         c = FakeClient()
         settings = QSettings('creative-live-motion-test', 'gui')
