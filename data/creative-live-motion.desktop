@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Creative Live! Motion
+GenericName=Webcam Control
+Comment=Aim the Creative Live! Motion webcam and adjust its picture
+Exec=creative-live-motion
+Icon=camera-web
+Terminal=false
+Categories=AudioVideo;Video;Settings;HardwareSettings;Qt;
+Keywords=webcam;camera;pan;tilt;ptz;brightness;

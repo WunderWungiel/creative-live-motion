@@ -96,3 +96,10 @@ class ServiceFixture:
         self.thread.join()
         self.client.close_sync(None)
         self.tmp.cleanup()
+
+
+if __name__ == '__main__':
+    # A fake daemon for out-of-process clients (the GUI tests).
+    fixture = ServiceFixture()
+    print('ready', flush=True)
+    fixture.thread.join()
