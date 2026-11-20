@@ -19,9 +19,14 @@ def clamp(pan, tilt):
 
 
 class MotorWorker:
-    def __init__(self, motor, on_change=lambda snapshot: None):
-        """on_change(snapshot) may be called from any thread."""
+    def __init__(self, motor, on_change=lambda snapshot: None, gate=None):
+        """on_change(snapshot) may be called from any thread.
+
+        gate is held during every action; the pipeline holds it while the
+        stream starts (see pipeline.GATE_TIMEOUT).
+        """
         self.motor = motor
+        self.gate = gate or threading.Lock()
         self.s = motor.s
         self.on_change = on_change
         self.cond = threading.Condition()
@@ -124,7 +129,8 @@ class MotorWorker:
                 self.working = True
             self._emit()
             try:
-                self._perform(action)
+                with self.gate:
+                    self._perform(action)
             except ptz.PtzError as e:
                 log.error('motor: %s', e)
                 with self.cond:

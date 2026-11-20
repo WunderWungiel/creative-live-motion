@@ -6,6 +6,7 @@ Started per camera by the systemd user unit creative-live-motion@.service.
 import logging
 import os
 import signal
+import threading
 
 import gi
 gi.require_version('Gio', '2.0')
@@ -33,17 +34,19 @@ def main(argv):
         return 1
     log.info('camera %s (usb %s) -> %s', video, usb, loopback)
 
-    worker = motor.MotorWorker(ptz.Motor(cam, ptz.PtzState()))
-    pipe = pipeline.Pipeline(video, loopback)
+    gate = threading.Lock()                   # stream start vs. motor, see pipeline.py
+    worker = motor.MotorWorker(ptz.Motor(cam, ptz.PtzState()), gate=gate)
+    pipe = pipeline.Pipeline(video, loopback, gate=gate)
     conn = Gio.bus_get_sync(Gio.BusType.SESSION)
-    svc = service.CameraService(conn, worker, pipe, video_fd, settings.default_path())
+    svc = service.CameraService(conn, worker, pipe, video_fd, settings.default_path(),
+                                gate=gate)
     loop = GLib.MainLoop()
     status = 0
 
     def acquired(conn, name):
-        pipe.start()
+        pipe.start()                          # takes the gate first
         worker.start()
-        worker.calibrate()                    # as Windows does on plug-in
+        worker.calibrate()                    # as Windows does on plug-in, once streaming
         worker.set_led(svc.settings['led'])
 
     def lost(conn, name):

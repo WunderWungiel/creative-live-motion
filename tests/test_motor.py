@@ -15,8 +15,9 @@ class WorkerTest(unittest.TestCase):
         self.cam = FakeCamera(polls_per_move=10)
         self.state = ptz.PtzState(calibrated=True)
         self.changes = []
+        self.gate = threading.Lock()
         self.worker = motor.MotorWorker(ptz.Motor(self.cam, self.state, sleep=fast_sleep),
-                                        self.changes.append)
+                                        self.changes.append, gate=self.gate)
         self.worker.start()
 
     def tearDown(self):
@@ -78,6 +79,24 @@ class WorkerTest(unittest.TestCase):
         self.wait_idle()
         self.assertEqual(self.worker.snapshot()['state'], 'idle')
         self.assertEqual(self.cam.degrees, (10, 0))
+
+    def test_waits_for_gate(self):
+        self.gate.acquire()                             # the stream is starting
+        self.worker.goto(10, 0)
+        time.sleep(0.2)
+        self.assertEqual(self.cam.log, [])
+        self.gate.release()
+        self.wait_idle()
+        self.assertEqual(self.cam.degrees, (10, 0))
+
+    def test_holds_gate_while_moving(self):
+        self.cam.polls_per_move = 100
+        self.worker.goto(10, 0)
+        time.sleep(0.1)
+        self.assertFalse(self.gate.acquire(blocking=False))
+        self.wait_idle()
+        self.assertTrue(self.gate.acquire(blocking=False))
+        self.gate.release()
 
     def test_targets_clamped(self):
         self.worker.goto(500, 500)

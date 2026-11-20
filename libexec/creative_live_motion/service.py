@@ -5,6 +5,7 @@ All methods return at once. Motor progress arrives as PropertiesChanged.
 
 import logging
 import os
+import threading
 import time
 
 import gi
@@ -83,9 +84,62 @@ def wait_for_loopback(video_node, timeout=15, run_root='/run'):
         time.sleep(0.1)
 
 
+class GatedWriter:
+    """Write V4L2 controls only while the gate is free.
+
+    sq930x sends exposure and gain to the sensor over the bridge's internal
+    bus, which the motor's EEPROM read and the stream start also use. Instead
+    of blocking the main loop for a calibration, keep the latest value per
+    control and retry.
+    """
+
+    RETRY_MS = 100
+
+    def __init__(self, gate, write, context):
+        self.gate = gate
+        self.write = write
+        self.context = context
+        self.pending = {}
+        self.retrying = False
+
+    def set(self, cid, value):
+        self.pending[cid] = value
+        if not self._flush():
+            self._schedule()
+
+    def _flush(self):
+        if not self.gate.acquire(blocking=False):
+            return False
+        try:
+            pending, self.pending = self.pending, {}
+            for cid, value in pending.items():
+                self.write(cid, value)
+        finally:
+            self.gate.release()
+        return True
+
+    def _schedule(self):
+        if self.retrying:
+            return
+        self.retrying = True
+        source = GLib.timeout_source_new(self.RETRY_MS)
+        source.set_callback(self._retry)
+        source.attach(self.context)
+
+    def _retry(self, *args):
+        if self._flush():
+            self.retrying = False
+            return False
+        return True
+
+
 class CameraService:
-    def __init__(self, conn, worker, pipeline, video_fd, settings_path):
+    def __init__(self, conn, worker, pipeline, video_fd, settings_path, gate=None):
         self.conn = conn
+        self.context = GLib.MainContext.ref_thread_default()
+        self.hardware = GatedWriter(gate or threading.Lock(),
+                                    lambda cid, value: v4l2.set(video_fd, cid, value),
+                                    self.context)
         self.worker = worker
         self.pipeline = pipeline
         self.video_fd = video_fd
@@ -104,7 +158,6 @@ class CameraService:
                 self.values[c.name] = v4l2.get(video_fd, c.cid)
         self.motor = worker.snapshot()
         # Callbacks run in the context this service was created in.
-        self.context = GLib.MainContext.ref_thread_default()
         worker.on_change = self._schedule_motor_changed
         node = Gio.DBusNodeInfo.new_for_xml(INTROSPECTION)
         self.reg_id = conn.register_object(OBJECT_PATH, node.interfaces[0],
@@ -128,7 +181,7 @@ class CameraService:
         if ctrl.kind == 'software':
             self.pipeline.set_software(ctrl, value)
         else:
-            v4l2.set(self.video_fd, ctrl.cid, value)
+            self.hardware.set(ctrl.cid, value)
         self.values[ctrl.name] = value
 
     def _save(self):

@@ -104,6 +104,38 @@ class ServiceTest(unittest.TestCase):
         self.f = ServiceFixture()
 
 
+class GatedWriterTest(unittest.TestCase):
+    def run_context(self, ctx, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            ctx.iteration(False)
+            time.sleep(0.01)
+
+    def test_writes_at_once_when_gate_free(self):
+        writes = []
+        gate = threading.Lock()
+        w = service.GatedWriter(gate, lambda cid, v: writes.append((cid, v)),
+                                GLib.MainContext.default())
+        w.set(1, 10)
+        self.assertEqual(writes, [(1, 10)])
+        self.assertTrue(gate.acquire(blocking=False))
+
+    def test_defers_latest_value_while_gate_held(self):
+        writes = []
+        gate = threading.Lock()
+        ctx = GLib.MainContext.default()
+        w = service.GatedWriter(gate, lambda cid, v: writes.append((cid, v)), ctx)
+        gate.acquire()                                  # motor calibrating
+        w.set(1, 10)
+        w.set(1, 20)
+        w.set(2, 5)
+        self.run_context(ctx, 0.3)
+        self.assertEqual(writes, [])
+        gate.release()
+        self.run_context(ctx, 0.3)
+        self.assertEqual(sorted(writes), [(1, 20), (2, 5)])
+
+
 class LoopbackTest(unittest.TestCase):
     def test_missing_loopback_times_out(self):
         with tempfile.TemporaryDirectory() as tmp:
