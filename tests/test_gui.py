@@ -9,7 +9,7 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from PyQt6.QtCore import QObject, QPointF, QRectF, QSettings, pyqtSignal  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QSlider  # noqa: E402
 
-from creative_live_motion.gui import client, pad, window  # noqa: E402
+from creative_live_motion.gui import client, pad, preview, window  # noqa: E402
 from tests.dbus_harness import HAVE_BUS  # noqa: E402
 
 app = QApplication.instance() or QApplication([])
@@ -161,6 +161,47 @@ class WindowTest(unittest.TestCase):
         again.close()
         self.win.remove_preset('Desk')
         self.assertEqual(self.win.presets, [])
+
+
+class PreviewTest(unittest.TestCase):
+    def test_find_matches_exact_name(self):
+        class Dev:
+            def __init__(self, name, formats):
+                self.name, self.formats = name, formats
+
+            def description(self):
+                return self.name
+
+            def videoFormats(self):
+                return self.formats
+        devices = [Dev('Creative EbCam Live! Motion', []), Dev('Creative Live! Motion', [1])]
+        self.assertIs(preview.find_device(devices), devices[1])
+        self.assertIsNone(preview.find_device(devices[:1]))
+
+    def test_unavailable_shows_message(self):
+        p = preview.Preview(find=lambda: None)
+        p.start()
+        self.assertFalse(p.running)
+        self.assertIn('not available', p.message.text())
+        p.stop()
+
+
+class WindowPreviewTest(unittest.TestCase):
+    def test_preview_toggle(self):
+        c = FakeClient()
+        settings = QSettings('creative-live-motion-test', 'gui')
+        settings.clear()
+        win = window.MainWindow(c, settings, preview_find=lambda: None)
+        try:
+            self.assertFalse(win.preview.isVisibleTo(win))
+            c.available.emit(True)
+            win.show_preview.setChecked(True)
+            self.assertTrue(win.preview.isVisibleTo(win))
+            win.show_preview.setChecked(False)
+            self.assertFalse(win.preview.isVisibleTo(win))
+        finally:
+            win.close()
+            settings.clear()
 
 
 @unittest.skipUnless(HAVE_BUS, 'needs dbus-run-session')

@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFormLayout, QG
                              QMenu, QPushButton, QSlider, QToolButton, QVBoxLayout, QWidget)
 
 from .pad import PositionPad
+from .preview import Preview, find_device
 
 STEPS = ['1°', '5°', '10°']
 SEND_DELAY_MS = 50
@@ -22,7 +23,7 @@ def signed(value):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, client, settings=None):
+    def __init__(self, client, settings=None, preview_find=find_device):
         super().__init__()
         self.client = client
         self.settings = settings or QSettings('creative-live-motion', 'gui')
@@ -38,9 +39,18 @@ class MainWindow(QMainWindow):
         self.status = QLabel(NOT_CONNECTED)
         self.status.setTextFormat(Qt.TextFormat.RichText)
         self.status.setWordWrap(True)
+        self.show_preview = QCheckBox('Preview')
+        self.show_preview.setToolTip('Show what other apps receive from the camera')
+        self.show_preview.toggled.connect(self._toggle_preview)
+        self.preview = Preview(find=preview_find)
+        self.preview.hide()
         self.controls_box = QWidget()
+        header = QHBoxLayout()
+        header.addWidget(self.status, 1)
+        header.addWidget(self.show_preview)
         root = QVBoxLayout()
-        root.addWidget(self.status)
+        root.addLayout(header)
+        root.addWidget(self.preview, 2)
         root.addWidget(self.controls_box, 1)
         central = QWidget()
         central.setLayout(root)
@@ -166,9 +176,19 @@ class MainWindow(QMainWindow):
         if available:
             self._build_sliders(self.client.describe_controls())
             self._show_status()
+            if self.show_preview.isChecked():
+                self.preview.start()
         else:
             self.status.setText(NOT_CONNECTED)
             self.pad.set_moving(False)
+            self.preview.stop()
+
+    def _toggle_preview(self, on):
+        self.preview.setVisible(on)
+        if on:
+            self.preview.start()
+        else:
+            self.preview.stop()
 
     def _on_changed(self, motor):
         self.motor = motor
