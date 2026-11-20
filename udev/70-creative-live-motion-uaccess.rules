@@ -1,0 +1,4 @@
+# Let the logged-in user send pan/tilt commands on endpoint 0 through usbfs.
+# Must sort before 73-seat-late.rules, which turns uaccess into an ACL.
+ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", \
+  ATTR{idVendor}=="041e", ATTR{idProduct}=="4041", TAG+="uaccess"
