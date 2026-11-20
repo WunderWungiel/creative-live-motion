@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import unittest
 
 from gi.repository import Gio, GLib
@@ -29,12 +30,14 @@ class ServiceTest(unittest.TestCase):
         self.f.close()
 
     def wait_signal(self, key):
-        # Signals are dispatched on the default context, iterated by the fixture thread.
-        for _ in range(50):
+        # The subscription delivers on this thread's default context.
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            while self.ctx.iteration(False):
+                pass
             if any(key in changed for _, changed, _ in self.signals):
                 return
-            self.got_signal.wait(0.1)
-            self.got_signal.clear()
+            time.sleep(0.02)
         self.fail(f'no PropertiesChanged with {key}: {self.signals}')
 
     def test_goto_calls_worker(self):

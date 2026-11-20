@@ -54,28 +54,40 @@ class FakePipeline:
 
 
 class ServiceFixture:
-    """Owns the service's bus name and runs the main loop in a thread."""
+    """Owns the service's bus name and runs it on a private main context in a thread.
+
+    Not the default context: Qt (the GUI tests) owns that one.
+    """
 
     def __init__(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.settings_path = os.path.join(self.tmp.name, 'settings.json')
         self.worker = FakeWorker()
         self.pipeline = FakePipeline()
-        self.conn = Gio.bus_get_sync(Gio.BusType.SESSION)
-        self.service = service.CameraService(self.conn, self.worker, self.pipeline, None,
-                                             self.settings_path)
+        self.context = GLib.MainContext()
+        self.loop = GLib.MainLoop(self.context)
         owned = threading.Event()
-        self.owner = Gio.bus_own_name_on_connection(
-            self.conn, service.BUS_NAME, Gio.BusNameOwnerFlags.NONE,
-            lambda *a: owned.set(), None)
-        self.loop = GLib.MainLoop()
-        self.thread = threading.Thread(target=self.loop.run, daemon=True)
+        self.thread = threading.Thread(target=self._run, args=(owned,), daemon=True)
         self.thread.start()
-        assert owned.wait(5), 'bus name not acquired'
-        self.client = Gio.DBusConnection.new_for_address_sync(
-            os.environ['DBUS_SESSION_BUS_ADDRESS'],
-            Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT
-            | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
+        if not owned.wait(5):
+            self.close()
+            raise AssertionError('bus name not acquired')
+        self.client = connect()
+
+    def _run(self, owned):
+        self.context.push_thread_default()
+        conn = connect()
+        svc = service.CameraService(conn, self.worker, self.pipeline, None, self.settings_path)
+        owner = Gio.bus_own_name_on_connection(conn, service.BUS_NAME,
+                                               Gio.BusNameOwnerFlags.NONE,
+                                               lambda *a: owned.set(), None)
+        try:
+            self.loop.run()
+        finally:
+            Gio.bus_unown_name(owner)
+            svc.unregister()
+            conn.close_sync(None)
+            self.context.pop_thread_default()
 
     def call(self, method, args=None, reply='()'):
         result = self.client.call_sync(
@@ -90,12 +102,20 @@ class ServiceFixture:
             Gio.DBusCallFlags.NONE, 2000, None).unpack()[0]
 
     def close(self):
-        Gio.bus_unown_name(self.owner)
-        self.service.unregister()
         self.loop.quit()
+        self.context.wakeup()
         self.thread.join()
-        self.client.close_sync(None)
+        if hasattr(self, 'client'):
+            self.client.close_sync(None)
         self.tmp.cleanup()
+
+
+def connect():
+    """A private session-bus connection, independent of the shared singleton."""
+    return Gio.DBusConnection.new_for_address_sync(
+        os.environ['DBUS_SESSION_BUS_ADDRESS'],
+        Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT
+        | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
 
 
 if __name__ == '__main__':

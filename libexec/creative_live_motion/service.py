@@ -103,7 +103,9 @@ class CameraService:
             else:
                 self.values[c.name] = v4l2.get(video_fd, c.cid)
         self.motor = worker.snapshot()
-        worker.on_change = lambda snap: GLib.idle_add(self._motor_changed, snap)
+        # Callbacks run in the context this service was created in.
+        self.context = GLib.MainContext.ref_thread_default()
+        worker.on_change = self._schedule_motor_changed
         node = Gio.DBusNodeInfo.new_for_xml(INTROSPECTION)
         self.reg_id = conn.register_object(OBJECT_PATH, node.interfaces[0],
                                            self._on_call, self._on_get, None)
@@ -142,6 +144,11 @@ class CameraService:
 
     def _controls_variant(self):
         return GLib.Variant('a{si}', self.values)
+
+    def _schedule_motor_changed(self, snap):
+        source = GLib.idle_source_new()
+        source.set_callback(self._motor_changed, snap)
+        source.attach(self.context)
 
     def _motor_changed(self, snap):
         changed = {MOTOR_PROPERTIES[k][0]: GLib.Variant(MOTOR_PROPERTIES[k][1], v)
