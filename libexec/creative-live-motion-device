@@ -14,8 +14,7 @@ delete_loopback() {
 case "$1" in
     start)
         # Record ownership even if systemd stops us during allocation.
-        stopping=
-        trap 'stopping=1' TERM
+        trap : TERM
         loopback=$(v4l2loopback-ctl add --name 'Creative Live! Motion' --exclusive-caps 1) || exit "$?"
         inode=$(loopback_inode "$loopback") || exit 1
         printf '%s %s\n' "$loopback" "$inode" > "$RUNTIME_DIRECTORY/loopback" || {
@@ -23,8 +22,8 @@ case "$1" in
             exit 1
         }
         trap - TERM
-        [ -z "$stopping" ] || exit 0
-        exec "${0%/*}/creative-live-motion" "$2" "$loopback"
+        # The user service creative-live-motion@.service feeds the node.
+        exit 0
         ;;
     stop)
         state=$RUNTIME_DIRECTORY/loopback

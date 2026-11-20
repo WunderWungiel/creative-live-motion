@@ -1,0 +1,11 @@
+[Unit]
+Description=Creative Live! Motion video and pan/tilt for /dev/%i
+BindsTo=dev-%i.device
+After=dev-%i.device
+
+[Service]
+Type=dbus
+BusName=io.github.CreativeLiveMotion
+ExecStart=/usr/lib/creative-live-motion/creative-live-motion-daemon /dev/%i
+Restart=on-failure
+RestartSec=3s
