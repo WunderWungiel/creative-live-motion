@@ -33,9 +33,13 @@ case "$1" in
         status=$?
         # v4l2loopback-ctl returns EBUSY (16) while a reader holds the node.
         [ "$status" -eq 16 ] || exit "$status"
+        # The job carries this script's text, because removing the package deletes
+        # the file. systemd turns $$ into $.
+        script=$(sed 's/\$/$$/g' "$0") || exit 1
         exec systemd-run --collect --unit="creative-live-motion-cleanup-$INVOCATION_ID" \
             --property=RestartForceExitStatus=16 --property=RestartSec=2s \
-            --property=StartLimitIntervalSec=0 "$0" delete "$loopback" "$inode"
+            --property=StartLimitIntervalSec=0 \
+            /bin/sh -c "$script" "$0" delete "$loopback" "$inode"
         ;;
     delete)
         delete_loopback "$2" "$3"
