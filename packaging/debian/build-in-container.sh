@@ -16,7 +16,9 @@ esac
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get -qq update
-apt-get -qq install -y --no-install-recommends build-essential >/dev/null
+# dpkg syncs to disk after every step, which is slow and pointless in here.
+apt-get -qq install -y --no-install-recommends eatmydata >/dev/null
+eatmydata apt-get -qq install -y --no-install-recommends build-essential >/dev/null
 
 # Build as an ordinary user, like the test suite expects.
 useradd --create-home builder
@@ -42,7 +44,7 @@ creative-live-motion ($VERSION-${PACKAGE_REVISION:-1}$suffix) unstable; urgency=
 CHANGELOG
 chown -R builder: "$build"
 
-apt-get -qq build-dep -y --no-install-recommends "$src" >/dev/null
+eatmydata apt-get -qq build-dep -y --no-install-recommends "$src" >/dev/null
 
 cd "$src"
 runuser -u builder -- dpkg-buildpackage -b -uc -us

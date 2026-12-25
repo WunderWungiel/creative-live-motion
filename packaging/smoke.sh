@@ -27,8 +27,10 @@ case "$PACKAGE" in
   *.deb)
     export DEBIAN_FRONTEND=noninteractive
     apt-get -qq update
-    install_package() { apt-get install -y --no-install-recommends "$PACKAGE"; }
-    install_tools() { apt-get install -y --no-install-recommends gstreamer1.0-tools; }
+    # dpkg syncs to disk after every step, which is slow and pointless in here.
+    apt-get -qq install -y --no-install-recommends eatmydata >/dev/null
+    install_package() { eatmydata apt-get install -y --no-install-recommends "$PACKAGE"; }
+    install_tools() { eatmydata apt-get install -y --no-install-recommends gstreamer1.0-tools; }
     package_version() { dpkg-query -W -f '${Version}' "$NAME"; }
     remove_package() { apt-get remove -y "$NAME"; }
     ;;
