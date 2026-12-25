@@ -1,4 +1,6 @@
-ACTION=="add", SUBSYSTEM=="video4linux", KERNEL=="video[0-9]*", \
+# Not only "add": at login logind sends a "change" event, and an event that does
+# not set the systemd tag makes systemd stop the units bound to the device.
+ACTION!="remove", SUBSYSTEM=="video4linux", KERNEL=="video[0-9]*", \
   ENV{ID_USB_VENDOR_ID}=="041e", ENV{ID_USB_MODEL_ID}=="4041", \
   ENV{ID_USB_INTERFACE_NUM}=="00", ENV{ID_USB_DRIVER}=="sq930x", \
   ENV{ID_V4L_CAPABILITIES}=="*:capture:*", \
