@@ -1,0 +1,36 @@
+Source: creative-live-motion
+Section: video
+Priority: optional
+Maintainer: @MAINTAINER@
+Build-Depends: debhelper-compat (= 13),
+ python3,
+ dbus <!nocheck>,
+ gir1.2-gstreamer-1.0 <!nocheck>,
+ gstreamer1.0-plugins-bad <!nocheck>,
+ gstreamer1.0-plugins-base <!nocheck>,
+ gstreamer1.0-plugins-good <!nocheck>,
+ python3-gi <!nocheck>,
+ python3-pyqt6 <!nocheck>,
+ python3-pyqt6.qtmultimedia <!nocheck>
+Rules-Requires-Root: no
+Standards-Version: 4.7.0
+Homepage: https://github.com/WunderWungiel/creative-live-motion
+
+Package: creative-live-motion
+Architecture: all
+Depends: ${misc:Depends},
+ python3,
+ python3-gi,
+ gir1.2-gstreamer-1.0,
+ python3-pyqt6,
+ python3-pyqt6.qtmultimedia,
+ gstreamer1.0-plugins-base,
+ gstreamer1.0-plugins-good,
+ gstreamer1.0-plugins-bad,
+ v4l2loopback-dkms,
+ v4l2loopback-utils
+Recommends: linux-headers-amd64 | linux-headers-generic
+Description: Creative WebCam Live! Motion as a normal webcam, with pan and tilt
+ The kernel driver for this camera (USB 041e:4041) only delivers raw Bayer
+ video, which browsers cannot use. This package converts it and offers it as
+ a virtual camera, and controls the pan and tilt motor.

@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -e
+
+#SCRIPTLETS#
+
+if [ "$1" = remove ]; then
+  pre_remove
+fi
+
+#DEBHELPER#

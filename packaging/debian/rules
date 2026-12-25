@@ -1,0 +1,13 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+%:
+	dh $@
+
+# Nothing to build, and plain "make" would run the tests.
+override_dh_auto_build:
+
+# scriptlets.sh does this. These steps would also start or restart the units.
+override_dh_installsystemd:
+override_dh_installsystemduser:
+override_dh_installudev:
