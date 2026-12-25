@@ -5,7 +5,8 @@ set -e
 #SCRIPTLETS#
 
 if [ "$1" = configure ]; then
-  if [ -z "$2" ]; then
+  if [ -z "$2" ] || [ -e /run/creative-live-motion.installing ]; then
+    rm -f /run/creative-live-motion.installing
     post_install
   else
     post_upgrade

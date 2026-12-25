@@ -6,6 +6,8 @@ The kernel driver `sq930x` only delivers raw Bayer video, which browsers cannot 
 
 ## Install
 
+There is no release yet, so for now follow [Other distributions](#other-distributions).
+
 Download the package for your distribution from the [latest release](https://github.com/WunderWungiel/creative-live-motion/releases/latest), then run the command in the download folder:
 
 | Distribution | Command |
@@ -24,7 +26,13 @@ On Fedora, first enable RPM Fusion, which has the v4l2loopback kernel module:
 sudo dnf install https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm
 ```
 
-Then plug in the camera, or replug it if it is already connected. It turns to its limits and back to the centre, then video starts.
+After installing the package on Fedora, build that module. This can take a few minutes:
+
+```sh
+sudo akmods
+```
+
+On any distribution, now plug in the camera, or replug it if it is already connected. It turns to its limits and back to the centre, then video starts.
 
 If the camera does not appear in apps:
 

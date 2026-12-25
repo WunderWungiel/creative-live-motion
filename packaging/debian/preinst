@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -e
+
+# After "apt remove", dpkg still knows the old version, so installing again
+# looks like an upgrade to postinst. Only this script can tell them apart.
+if [ "$1" = install ]; then
+  touch /run/creative-live-motion.installing
+fi
+
+#DEBHELPER#

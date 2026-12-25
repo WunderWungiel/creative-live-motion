@@ -92,6 +92,11 @@ if command -v systemd-analyze >/dev/null; then
     fail 'the user unit is invalid'
 fi
 
+# Installing again after a removal is a new installation, not an upgrade.
+output=$(remove_package 2>&1) || fail "removing failed:"$'\n'"$output"
+output=$(install_package 2>&1) || fail "installing again failed:"$'\n'"$output"
+expect 'the output of installing again' 'Plug in the camera' "$output"
+
 output=$(remove_package 2>&1) || fail "removing failed:"$'\n'"$output"
 echo "$output"
 for path in "$LIBDIR" "/usr/bin/$NAME"; do
