@@ -147,7 +147,8 @@ class Pipeline:
 
     def _schedule_restart(self):
         if self.restart_id is None:
-            self.restart_id = GLib.timeout_add_seconds(RESTART_DELAY, self.start)
+            # Not timeout_add_seconds: it rounds, by up to a second.
+            self.restart_id = GLib.timeout_add(RESTART_DELAY * 1000, self.start)
 
     def _on_message(self, bus, msg):
         if msg.type == Gst.MessageType.ERROR:
