@@ -11,6 +11,6 @@ RemainAfterExit=yes
 RuntimeDirectory=creative-live-motion-%i
 # The user service reads the loopback file in here.
 RuntimeDirectoryMode=0755
-ExecStartPre=/usr/bin/modprobe v4l2loopback devices=0
+ExecStartPre=modprobe v4l2loopback devices=0
 ExecStart=/usr/lib/creative-live-motion/creative-live-motion-device start /dev/%i
 ExecStopPost=/usr/lib/creative-live-motion/creative-live-motion-device stop
