@@ -6,8 +6,6 @@ The kernel driver `sq930x` only delivers raw Bayer video, which browsers cannot 
 
 ## Install
 
-There is no release yet, so for now follow [Other distributions](#other-distributions).
-
 Download the package for your distribution from the [latest release](https://github.com/WunderWungiel/creative-live-motion/releases/latest), then run the command in the download folder:
 
 | Distribution | Command |
