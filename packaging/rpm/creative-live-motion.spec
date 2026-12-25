@@ -14,12 +14,12 @@ BuildArch:      noarch
 BuildRequires:  make
 BuildRequires:  python3
 # For the test suite
-BuildRequires:  /usr/bin/dbus-run-session
 BuildRequires:  python3-gobject
 
 Requires:       python3
 Requires:       python3-gobject
 %if 0%{?suse_version}
+BuildRequires:  dbus-1-daemon
 BuildRequires:  gstreamer-plugins-bad
 BuildRequires:  gstreamer-plugins-base
 BuildRequires:  gstreamer-plugins-good
@@ -37,6 +37,7 @@ Requires:       v4l2loopback-utils
 Requires:       kernel-default-extra
 %endif
 %else
+BuildRequires:  /usr/bin/dbus-run-session
 BuildRequires:  gstreamer1-plugins-bad-free
 BuildRequires:  gstreamer1-plugins-base
 BuildRequires:  gstreamer1-plugins-good

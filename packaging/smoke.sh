@@ -41,7 +41,7 @@ case "$PACKAGE" in
         zypper --non-interactive install --no-recommends --allow-unsigned-rpm "$PACKAGE"
       }
       install_tools() {
-        zypper --non-interactive install --no-recommends --capability /usr/bin/gst-inspect-1.0
+        zypper --non-interactive install --no-recommends gstreamer-utils
       }
       remove_package() { zypper --non-interactive remove "$NAME"; }
     else
@@ -50,7 +50,8 @@ case "$PACKAGE" in
         "https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm"
       install_package() { dnf install -y --setopt=install_weak_deps=False "$PACKAGE"; }
       install_tools() { dnf install -y --setopt=install_weak_deps=False /usr/bin/gst-inspect-1.0; }
-      remove_package() { dnf remove -y "$NAME"; }
+      # Unused dependencies include packages that dnf protects.
+      remove_package() { dnf remove -y --no-autoremove "$NAME"; }
     fi
     package_version() { rpm -q --qf '%{VERSION}' "$NAME"; }
     ;;
