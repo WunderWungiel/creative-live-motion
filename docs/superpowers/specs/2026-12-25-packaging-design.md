@@ -8,8 +8,8 @@ brother-j470: no dependency list to copy and no `make install`.
 ## Goals
 
 - Packages: AUR for Arch; `.deb` for Debian 13 and Ubuntu 26.04; `.rpm` for
-  Fedora 43 and 44, and for openSUSE Tumbleweed and Leap 16 if their kernel
-  packages ship `gspca_sq930x`.
+  Fedora 43 and 44, openSUSE Tumbleweed and Leap 16. Leap has `gspca_sq930x`
+  only in `kernel-default-extra`, so that package requires it.
 - After installing, plug in or replug the camera. No services to enable and no
   configuration.
 - Dependencies come with the package. Kernel headers cannot always, so the
