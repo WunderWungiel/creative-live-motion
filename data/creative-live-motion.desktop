@@ -6,5 +6,5 @@ Comment=Aim the Creative Live! Motion webcam and adjust its picture
 Exec=creative-live-motion
 Icon=camera-web
 Terminal=false
-Categories=AudioVideo;Video;Settings;HardwareSettings;Qt;
+Categories=AudioVideo;Video;Qt;
 Keywords=webcam;camera;pan;tilt;ptz;brightness;

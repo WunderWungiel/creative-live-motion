@@ -1,7 +1,6 @@
 """The control window: aim the camera and adjust the picture."""
 
 import json
-import sys
 
 from PyQt6.QtCore import QSettings, Qt, QTimer
 from PyQt6.QtGui import QIcon
@@ -9,6 +8,7 @@ from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFormLayout, QG
                              QGroupBox, QHBoxLayout, QInputDialog, QLabel, QMainWindow,
                              QMenu, QPushButton, QSlider, QToolButton, QVBoxLayout, QWidget)
 
+from .client import CameraClient
 from .pad import PositionPad
 from .preview import Preview, find_device
 
@@ -66,11 +66,10 @@ class MainWindow(QMainWindow):
         client.available.connect(self._on_available)
         client.changed.connect(self._on_changed)
         client.controls_changed.connect(self._on_controls_changed)
-        if hasattr(client, 'failed'):
-            client.failed.connect(lambda msg: self.status.setText(f'Error: {msg}'))
+        client.failed.connect(lambda msg: self.status.setText(f'Error: {msg}'))
         # The client may have connected before these signals were wired.
-        self._on_available(getattr(client, 'is_available', False))
-        if getattr(client, 'motor', None):
+        self._on_available(client.is_available)
+        if client.motor:
             self._on_changed(dict(client.motor))
         self.resize(720, 640)
 
@@ -308,11 +307,6 @@ def main(argv):
     app.setApplicationName('creative-live-motion')
     app.setApplicationDisplayName('Creative Live! Motion')
     app.setDesktopFileName('creative-live-motion')
-    from .client import CameraClient
     win = MainWindow(CameraClient())
     win.show()
     return app.exec()
-
-
-if __name__ == '__main__':
-    sys.exit(main(sys.argv))

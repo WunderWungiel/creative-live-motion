@@ -32,11 +32,13 @@ class FakeClient(QObject):
     available = pyqtSignal(bool)
     changed = pyqtSignal(dict)
     controls_changed = pyqtSignal(dict)
+    failed = pyqtSignal(str)
 
     def __init__(self):
         super().__init__()
         self.calls = []
         self.is_available = False
+        self.motor = {}
 
     def describe_controls(self):
         return list(CONTROLS)

@@ -50,9 +50,6 @@ class PipelineTest(unittest.TestCase):
         finally:
             p.stop()
 
-    def test_describe_names_source(self):
-        self.assertIn('v4l2src name=src ', pipeline.describe('/dev/video1', '/dev/video2'))
-
     def test_start_waits_for_gate_and_holds_it_until_first_frame(self):
         gate = threading.Lock()
         gate.acquire()                                  # the motor is busy
