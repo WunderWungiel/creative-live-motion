@@ -13,6 +13,9 @@ log = logging.getLogger(__name__)
 Gst.init(None)
 
 RESTART_DELAY = 3
+# A hung camera streams without an error but sends no frames. Without one for this
+# long, restart the stream once. More restarts do not help: it needs a replug.
+STALL_TIMEOUT_MS = 10000
 # Starting the stream makes sq930x initialise the sensor over the bridge's
 # internal bus. A motor command at the same time (the EEPROM read resets that
 # bus) times out both and fails the stream. The gate, shared with the motor
@@ -44,6 +47,9 @@ class Pipeline:
         self.watch = None
         self.restart_id = None
         self.starts = 0
+        self.frames = 0
+        self.stall_timer = None
+        self.stalls = 0                   # checks in a row without a new frame
 
     def start(self):
         self.restart_id = None
@@ -61,7 +67,8 @@ class Pipeline:
             return False
         src = self.pipe.get_by_name('src')
         if src is not None:
-            src.get_static_pad('src').add_probe(Gst.PadProbeType.BUFFER, self._first_buffer)
+            src.get_static_pad('src').add_probe(Gst.PadProbeType.BUFFER, self._on_buffer)
+            self.stall_timer = GLib.timeout_add(STALL_TIMEOUT_MS, self._check_frames, self.frames)
         self.gate_timer = GLib.timeout_add_seconds(GATE_TIMEOUT, self._gate_timeout)
         for (element, prop), value in self.values.items():
             self._apply(element, prop, value)
@@ -90,9 +97,26 @@ class Pipeline:
         if el is not None:
             el.set_property(prop, value)
 
-    def _first_buffer(self, pad, info):
-        self._release_gate()                      # streaming thread
-        return Gst.PadProbeReturn.REMOVE
+    def _on_buffer(self, pad, info):
+        self.frames += 1                          # streaming thread
+        self._release_gate()
+        return Gst.PadProbeReturn.OK
+
+    def _check_frames(self, seen):
+        self.stall_timer = None
+        if self.frames != seen:
+            self.stalls = 0
+        else:
+            self.stalls += 1
+            if self.stalls == 1:
+                log.warning('pipeline: the camera sends no video, restarting the stream')
+                self._teardown()
+                self._schedule_restart()
+                return False
+            if self.stalls == 2:
+                log.error('pipeline: the camera still sends no video, replug the camera')
+        self.stall_timer = GLib.timeout_add(STALL_TIMEOUT_MS, self._check_frames, self.frames)
+        return False
 
     def _gate_timeout(self):
         self.gate_timer = None
@@ -109,6 +133,9 @@ class Pipeline:
         if self.gate_timer is not None:
             GLib.source_remove(self.gate_timer)
             self.gate_timer = None
+        if self.stall_timer is not None:
+            GLib.source_remove(self.stall_timer)
+            self.stall_timer = None
         self._release_gate()
         if self.pipe is None:
             return

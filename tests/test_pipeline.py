@@ -1,5 +1,6 @@
 import threading
 import unittest
+from unittest import mock
 
 import gi
 gi.require_version('Gst', '1.0')
@@ -87,6 +88,39 @@ class PipelineTest(unittest.TestCase):
         finally:
             p.stop()
         self.assertIsNone(p.pipe)
+
+    def test_restarts_once_and_asks_for_a_replug_when_no_frames_arrive(self):
+        # A hung camera streams without errors but never delivers a frame.
+        with mock.patch.multiple(pipeline, STALL_TIMEOUT_MS=100, RESTART_DELAY=0):
+            p = pipeline.Pipeline(None, None, desc='appsrc name=src ! fakesink')
+            with self.assertLogs(pipeline.log) as logs:
+                p.start()
+                try:
+                    run_loop(0.8)
+                    self.assertEqual(p.starts, 2)
+                    self.assertIsNotNone(p.pipe)        # still waiting for frames
+                finally:
+                    p.stop()
+        self.assertEqual(sum('replug the camera' in line for line in logs.output), 1)
+
+    def test_restarts_when_frames_stop(self):
+        with mock.patch.multiple(pipeline, STALL_TIMEOUT_MS=300, RESTART_DELAY=0):
+            p = pipeline.Pipeline(None, None, desc='videotestsrc name=src is-live=true ! '
+                                                   'video/x-raw,framerate=30/1 ! fakesink')
+            p.start()
+            try:
+                with self.assertNoLogs(pipeline.log):
+                    run_loop(1)
+                self.assertEqual(p.starts, 1)           # frames arrive
+                p.pipe.get_by_name('src').set_locked_state(True)
+                p.pipe.get_by_name('src').set_state(Gst.State.PAUSED)
+                with self.assertLogs(pipeline.log):
+                    run_loop(0.9)
+                self.assertEqual(p.starts, 2)
+                with self.assertNoLogs(pipeline.log):
+                    run_loop(0.7)                       # the new stream works
+            finally:
+                p.stop()
 
 
 if __name__ == '__main__':

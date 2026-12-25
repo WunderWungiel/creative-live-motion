@@ -69,7 +69,7 @@ systemctl --user status 'creative-live-motion@*'   # video and motor
 journalctl --user -u 'creative-live-motion@*'
 ```
 
-- If the motor is disabled after repeated timeouts, or the camera stops responding, replug it.
+- If the motor is disabled after repeated timeouts, or the camera stops responding, replug it. The daemon restarts a stalled stream once, then logs that the camera needs a replug.
 - Only one camera at a time is supported.
 
 ## How it works
