@@ -44,6 +44,11 @@ PORT3_POWERED = 0xFD
 LED_BIT = 0x10
 
 
+def clamp(pan, tilt):
+    return (max(PAN_MIN, min(PAN_MAX, int(pan))),
+            max(TILT_MIN, min(TILT_MAX, int(tilt))))
+
+
 class UsbCtrl(ctypes.Structure):
     _fields_ = [('bRequestType', ctypes.c_uint8), ('bRequest', ctypes.c_uint8),
                 ('wValue', ctypes.c_uint16), ('wIndex', ctypes.c_uint16),
@@ -287,7 +292,6 @@ class Motor:
 
     def goto(self, pan, tilt):
         """Absolute move in degrees, pan first, clamped to the range."""
-        pan = max(PAN_MIN, min(PAN_MAX, int(pan)))
-        tilt = max(TILT_MIN, min(TILT_MAX, int(tilt)))
+        pan, tilt = clamp(pan, tilt)
         self.move(PAN, pan - self.s.pan)
         self.move(TILT, tilt - self.s.tilt)

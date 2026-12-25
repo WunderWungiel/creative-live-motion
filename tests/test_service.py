@@ -8,7 +8,7 @@ import unittest
 from gi.repository import Gio, GLib
 
 from creative_live_motion import service
-from tests.dbus_harness import ServiceFixture, skip_without_bus
+from tests.dbus_harness import FakePipeline, FakeWorker, ServiceFixture, skip_without_bus
 
 
 @skip_without_bus
@@ -88,11 +88,11 @@ class ServiceTest(unittest.TestCase):
 
     def test_saved_settings_applied(self):
         self.f.close()
-        tmp = tempfile.mkdtemp()
-        path = os.path.join(tmp, 'settings.json')
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = os.path.join(tmp.name, 'settings.json')
         with open(path, 'w') as fh:
             json.dump({'controls': {'saturation': 150, 'nonsense': 3}, 'led': True}, fh)
-        from tests.dbus_harness import FakePipeline, FakeWorker
         pipe = FakePipeline()
         conn = Gio.bus_get_sync(Gio.BusType.SESSION)
         svc = service.CameraService(conn, FakeWorker(), pipe, None, path)
@@ -134,6 +134,22 @@ class GatedWriterTest(unittest.TestCase):
         gate.release()
         self.run_context(ctx, 0.3)
         self.assertEqual(sorted(writes), [(1, 20), (2, 5)])
+
+    def test_failed_deferred_write_does_not_block_later_ones(self):
+        writes = []
+
+        def write(cid, value):
+            if value == 10:
+                raise OSError('no such device')
+            writes.append((cid, value))
+        gate = threading.Lock()
+        ctx = GLib.MainContext.default()
+        w = service.GatedWriter(gate, write, ctx)
+        for value in (10, 20):
+            with gate:
+                w.set(1, value)
+            self.run_context(ctx, 0.3)
+        self.assertEqual(writes, [(1, 20)])
 
 
 class LoopbackTest(unittest.TestCase):

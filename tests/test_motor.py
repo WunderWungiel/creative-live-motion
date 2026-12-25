@@ -80,6 +80,29 @@ class WorkerTest(unittest.TestCase):
         self.assertEqual(self.worker.snapshot()['state'], 'idle')
         self.assertEqual(self.cam.degrees, (10, 0))
 
+    def test_failed_calibration_drops_pending_target(self):
+        self.state.calibrated = False
+        attempts = []
+
+        def fail(*args, **kwargs):
+            attempts.append(args)
+            raise ptz.PtzError('no limit switch')
+        self.cam.motor_command = fail
+        self.worker.goto(10, 0)
+        time.sleep(0.2)
+        self.assertEqual(len(attempts), 1)              # no endless recalibration
+        self.assertEqual(self.worker.snapshot()['state'], 'error')
+
+    def test_led_stays_off_after_limit_and_calibration(self):
+        self.worker.set_led(False)
+        self.worker.goto(ptz.PAN_MIN, 0)                # the seek blinks the LED
+        self.wait_idle()
+        self.assertIs(self.cam.led, False)
+        self.worker.calibrate()
+        self.wait_idle()
+        self.assertIs(self.cam.led, False)
+        self.assertIs(self.worker.snapshot()['led'], False)
+
     def test_waits_for_gate(self):
         self.gate.acquire()                             # the stream is starting
         self.worker.goto(10, 0)

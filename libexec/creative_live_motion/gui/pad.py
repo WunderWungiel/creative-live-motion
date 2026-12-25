@@ -25,8 +25,7 @@ def pad_rect(bounds):
 def to_degrees(rect, point):
     pan = ptz.PAN_MIN + (point.x() - rect.left()) / rect.width() * PAN_SPAN
     tilt = ptz.TILT_MAX - (point.y() - rect.top()) / rect.height() * TILT_SPAN
-    return (max(ptz.PAN_MIN, min(ptz.PAN_MAX, round(pan))),
-            max(ptz.TILT_MIN, min(ptz.TILT_MAX, round(tilt))))
+    return ptz.clamp(round(pan), round(tilt))
 
 
 def to_point(rect, pan, tilt):

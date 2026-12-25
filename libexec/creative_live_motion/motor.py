@@ -13,11 +13,6 @@ from . import ptz
 log = logging.getLogger(__name__)
 
 
-def clamp(pan, tilt):
-    return (max(ptz.PAN_MIN, min(ptz.PAN_MAX, int(pan))),
-            max(ptz.TILT_MIN, min(ptz.TILT_MAX, int(tilt))))
-
-
 class MotorWorker:
     def __init__(self, motor, on_change=lambda snapshot: None, gate=None):
         """on_change(snapshot) may be called from any thread.
@@ -33,6 +28,7 @@ class MotorWorker:
         self.target = None                      # pending (pan, tilt)
         self.want_calibrate = False
         self.want_led = None
+        self.led = self.s.led                   # last requested LED state
         self.target_pan, self.target_tilt = self.s.pan, self.s.tilt
         self.state = 'disabled' if self.s.disabled else 'idle'
         self.error = ''
@@ -76,14 +72,14 @@ class MotorWorker:
 
     def goto(self, pan, tilt):
         def update():
-            self.target = clamp(pan, tilt)
+            self.target = ptz.clamp(pan, tilt)
             self.target_pan, self.target_tilt = self.target
         self._request(update)
 
     def move(self, dpan, dtilt):
         """Relative to the pending target, so repeated nudges add up."""
         def update():
-            self.target = clamp(self.target_pan + dpan, self.target_tilt + dtilt)
+            self.target = ptz.clamp(self.target_pan + dpan, self.target_tilt + dtilt)
             self.target_pan, self.target_tilt = self.target
         self._request(update)
 
@@ -131,10 +127,13 @@ class MotorWorker:
             try:
                 with self.gate:
                     self._perform(action)
+                    self._restore_led()
             except ptz.PtzError as e:
                 log.error('motor: %s', e)
                 with self.cond:
                     self.s.calibrated = False   # position can no longer be trusted
+                    if action[0] == 'calibrate':
+                        self.target = None      # or it would calibrate again, forever
                     self.error = str(e)
                     self.state = 'disabled' if self.s.disabled else 'error'
                     self.working = False
@@ -144,6 +143,12 @@ class MotorWorker:
                     self.state = 'disabled' if self.s.disabled else 'idle'
                     self.working = False
             self._emit()
+
+    def _restore_led(self):
+        """Seeking a limit switch blinks the LED and leaves it on, as in Windows."""
+        if self.s.led != self.led:
+            self.motor.cam.set_led(self.led)
+            self.s.led = self.led
 
     def _perform(self, action):
         clock = self.motor.clock
@@ -156,8 +161,9 @@ class MotorWorker:
                     self.target_pan, self.target_tilt = self.s.pan, self.s.tilt
             return
         if action[0] == 'led':
-            self.motor.cam.set_led(action[1])
-            self.s.led = action[1]
+            self.led = action[1]
+            self.motor.cam.set_led(self.led)
+            self.s.led = self.led
             return
         _, pan, tilt = action
         for axis, want in ((ptz.PAN, pan), (ptz.TILT, tilt)):

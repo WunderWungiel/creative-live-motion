@@ -111,9 +111,8 @@ class GatedWriter:
         if not self.gate.acquire(blocking=False):
             return False
         try:
-            pending, self.pending = self.pending, {}
-            for cid, value in pending.items():
-                self.write(cid, value)
+            while self.pending:
+                self.write(*self.pending.popitem())
         finally:
             self.gate.release()
         return True
@@ -127,10 +126,13 @@ class GatedWriter:
         source.attach(self.context)
 
     def _retry(self, *args):
-        if self._flush():
-            self.retrying = False
-            return False
-        return True
+        try:
+            done = self._flush()
+        except OSError as e:
+            log.error('cannot set image control: %s', e)
+            done = not self.pending
+        self.retrying = not done
+        return self.retrying
 
 
 class CameraService:
